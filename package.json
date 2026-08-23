@@ -1,0 +1,16 @@
+{
+  "name": "foundryvtt-patcher",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Safe local patch runner for Foundry Virtual Tabletop",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "patch": "node src/cli.mjs apply",
+    "verify": "node src/cli.mjs verify",
+    "restore": "node src/cli.mjs restore",
+    "test": "node --test"
+  }
+}

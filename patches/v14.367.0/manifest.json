@@ -1,0 +1,12 @@
+{
+	"foundryVersion": "14.367.0",
+	"operations": [
+		{
+			"id": "core-license",
+			"type": "replaceFile",
+			"target": "dist/core/license.mjs",
+			"source": "replacements/dist/core/license.mjs",
+			"originalSha256": "7739b0ee90e97938f7c6cf97cb349e326cd66e4f7507b492e4b359d0c899ee92"
+		}
+	]
+}
