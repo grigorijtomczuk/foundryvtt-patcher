@@ -223,6 +223,51 @@ test("manifest version must match the detected Foundry version", async (t) => {
   );
 });
 
+test("replaceText anchor mode survives unrelated upstream changes and restores", async (t) => {
+  const original = "v14-only prelude :: English anchor :: changed upstream suffix";
+  const f = await fixture(t, { target: original });
+  f.manifest.operations = [{
+    id: "portable-localization",
+    type: "replaceText",
+    target: "dist/core/license.mjs",
+    replacements: [{ from: "English anchor", to: "Русский якорь", expectedMatches: 1 }],
+  }];
+  await fs.writeFile(path.join(f.patchSetRoot, "manifest.json"), JSON.stringify(f.manifest));
+
+  const before = await verify(f.foundryRoot, f.options);
+  assert.equal(before.items[0].state, "ORIGINAL");
+  const applied = await apply(f.foundryRoot, f.options);
+  assert.equal(applied.ok, true);
+  assert.equal(
+    await fs.readFile(f.targetPath, "utf8"),
+    "v14-only prelude :: Русский якорь :: changed upstream suffix",
+  );
+  assert.equal((await verify(f.foundryRoot, f.options)).items[0].state, "PATCHED");
+  assert.equal(await pathExists(`${f.backupPath}.sha256`), true);
+
+  const restored = await restore(f.foundryRoot, f.options);
+  assert.equal(restored.ok, true);
+  assert.equal(await fs.readFile(f.targetPath, "utf8"), original);
+});
+
+test("replaceText uses backup to recognize a patched value containing its source anchor", async (t) => {
+  const original = "before {{/if}} after";
+  const f = await fixture(t, { target: original });
+  f.manifest.operations = [{
+    id: "comment-template-block",
+    type: "replaceText",
+    target: "dist/core/license.mjs",
+    replacements: [{ from: "{{/if}}", to: "{{/if}} --}}", expectedMatches: 1 }],
+  }];
+  await fs.writeFile(path.join(f.patchSetRoot, "manifest.json"), JSON.stringify(f.manifest));
+
+  assert.equal((await apply(f.foundryRoot, f.options)).ok, true);
+  const repeated = await apply(f.foundryRoot, f.options);
+  assert.equal(repeated.ok, true);
+  assert.equal(repeated.skipped, 1);
+  assert.equal((await verify(f.foundryRoot, f.options)).items[0].state, "PATCHED");
+});
+
 test("CLI applies a patch in an isolated standalone repository", async (t) => {
   const f = await fixture(t);
   const isolatedRoot = path.join(f.root, "standalone-patcher");

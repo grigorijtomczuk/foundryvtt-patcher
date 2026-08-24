@@ -1,4 +1,5 @@
 import fs from "node:fs/promises";
+import { readValidBackup } from "../backup.mjs";
 import { atomicWrite, pathExists, resolveInside } from "../filesystem.mjs";
 import { sha256 } from "../hash.mjs";
 
@@ -56,7 +57,7 @@ export async function prepareReplaceText(operation, context) {
 	const currentSha256 = sha256(originalData);
 	const content = originalData.toString("utf8");
 
-	if (currentSha256 === operation.originalSha256) {
+	if (operation.originalSha256 && currentSha256 === operation.originalSha256) {
 		try {
 			const patchedContent = transform(content, operation.replacements, "forward");
 			return {
@@ -73,37 +74,88 @@ export async function prepareReplaceText(operation, context) {
 		}
 	}
 
-	const backupPath = resolveInside(context.backupRoot, operation.target, "backup target");
-	if (await pathExists(backupPath)) {
-		const backupData = await fs.readFile(backupPath);
-		if (sha256(backupData) === operation.originalSha256) {
-			try {
-				const expectedPatched = transform(
-					backupData.toString("utf8"),
-					operation.replacements,
-					"forward",
-				);
-				const expectedPatchedData = Buffer.from(expectedPatched, "utf8");
-				const patchedSha256 = sha256(expectedPatchedData);
-				if (currentSha256 === patchedSha256) {
-					return { state: "PATCHED", operation, targetPath, currentSha256, patchedSha256 };
-				}
-			} catch {
-				// The strict reverse check below remains available when the backup cannot be used.
+	const backup = await readValidBackup(context.backupRoot, operation);
+	if (backup.status === "VALID") {
+		try {
+			const expectedPatched = transform(
+				backup.data.toString("utf8"),
+				operation.replacements,
+				"forward",
+			);
+			const expectedPatchedData = Buffer.from(expectedPatched, "utf8");
+			const patchedSha256 = sha256(expectedPatchedData);
+			if (currentSha256 === patchedSha256) {
+				return { state: "PATCHED", operation, targetPath, currentSha256, patchedSha256 };
 			}
+			if (currentSha256 === backup.actualSha256) {
+				return {
+					state: "ORIGINAL",
+					operation,
+					targetPath,
+					currentSha256,
+					originalData,
+					patchedData: expectedPatchedData,
+					patchedSha256,
+				};
+			}
+		} catch {
+			// A changed manifest or invalid anchor set is handled by the checks below.
 		}
 	}
 
+	if (operation.originalSha256) {
+		try {
+			const reconstructed = transform(content, operation.replacements, "reverse");
+			if (sha256(Buffer.from(reconstructed, "utf8")) === operation.originalSha256) {
+				return { state: "PATCHED", operation, targetPath, currentSha256 };
+			}
+		} catch {
+			// A failed exact reverse transformation means this is not the known patched state.
+		}
+		return { state: "UNKNOWN", operation, targetPath, currentSha256 };
+	}
+
+	let patchedContent;
+	let forwardError;
 	try {
-		const reconstructed = transform(content, operation.replacements, "reverse");
-		if (sha256(Buffer.from(reconstructed, "utf8")) === operation.originalSha256) {
-			return { state: "PATCHED", operation, targetPath, currentSha256 };
-		}
-	} catch {
-		// A failed exact reverse transformation means this is not the known patched state.
+		patchedContent = transform(content, operation.replacements, "forward");
+	} catch (error) {
+		forwardError = error;
 	}
 
-	return { state: "UNKNOWN", operation, targetPath, currentSha256 };
+	let reverseMatches = false;
+	try {
+		transform(content, operation.replacements, "reverse");
+		reverseMatches = true;
+	} catch {
+		// Not the exact patched anchor state.
+	}
+
+	if (patchedContent !== undefined && !reverseMatches) {
+		const patchedData = Buffer.from(patchedContent, "utf8");
+		return {
+			state: "ORIGINAL",
+			operation,
+			targetPath,
+			currentSha256,
+			originalData,
+			patchedData,
+			patchedSha256: sha256(patchedData),
+		};
+	}
+	if (patchedContent === undefined && reverseMatches) {
+		return { state: "PATCHED", operation, targetPath, currentSha256 };
+	}
+
+	return {
+		state: "UNKNOWN",
+		operation,
+		targetPath,
+		currentSha256,
+		reason: patchedContent !== undefined
+			? "both original and patched text anchors are present; state is ambiguous"
+			: forwardError?.message,
+	};
 }
 
 export async function applyReplaceText(prepared) {

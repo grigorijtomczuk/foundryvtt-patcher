@@ -46,10 +46,15 @@ export function validateManifest(manifest) {
 		}
 		targets.add(operation.target);
 
-		if (!isSha256(operation.originalSha256)) {
+		if (operation.type === "replaceFile" && !isSha256(operation.originalSha256)) {
 			throw new Error(`${prefix}.originalSha256 must be a 64-character SHA-256 hash`);
 		}
-		operation.originalSha256 = operation.originalSha256.toLowerCase();
+		if (operation.originalSha256 !== undefined) {
+			if (!isSha256(operation.originalSha256)) {
+				throw new Error(`${prefix}.originalSha256 must be a 64-character SHA-256 hash`);
+			}
+			operation.originalSha256 = operation.originalSha256.toLowerCase();
+		}
 
 		if (operation.type === "replaceFile") {
 			requireString(operation.source, `${prefix}.source`);
@@ -147,9 +152,12 @@ async function prepareAll(context) {
 function printState(logger, item) {
 	logger.status(item.state, item.operation.target);
 	if (item.state === "UNKNOWN") {
-		logger.line(`  Expected original: ${item.operation.originalSha256}`);
+		if (item.operation.originalSha256) {
+			logger.line(`  Expected original: ${item.operation.originalSha256}`);
+		}
 		if (item.patchedSha256) logger.line(`  Expected patched:  ${item.patchedSha256}`);
 		logger.line(`  Actual:            ${item.currentSha256 ?? "unavailable"}`);
+		if (item.reason) logger.line(`  Reason:            ${item.reason}`);
 		logger.line("  File was not modified.");
 	} else if (item.state === "ERROR" && item.reason) {
 		logger.reason(item.reason);
@@ -288,7 +296,6 @@ export async function restore(foundryRoot, options = {}) {
 			failed += 1;
 			continue;
 		}
-
 		const backup = await readValidBackup(context.backupRoot, item.operation);
 		if (backup.status !== "VALID") {
 			logger.status("ERROR", `No valid backup for ${item.operation.target}`);
@@ -297,7 +304,7 @@ export async function restore(foundryRoot, options = {}) {
 		}
 
 		await atomicWrite(item.targetPath, backup.data);
-		if (sha256(await fs.readFile(item.targetPath)) !== item.operation.originalSha256) {
+		if (sha256(await fs.readFile(item.targetPath)) !== backup.actualSha256) {
 			logger.status(
 				"ERROR",
 				`${item.operation.target} — restored file failed SHA-256 verification`,

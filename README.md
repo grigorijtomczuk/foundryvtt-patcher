@@ -1,58 +1,48 @@
-# Foundry VTT Patcher
+# FoundryVTT Patcher
 
-Самостоятельная локальная CLI-утилита для безопасного применения личных изменений к Foundry Virtual Tabletop. Это не Foundry-модуль: патчер запускается вручную и работает с указанной директорией установки.
-
-```text
-clean Foundry v14.367.0
-        +
-patches/v14.367.0
-        ↓
-customized Foundry
-```
+Самостоятельная локальная CLI-утилита для безопасного применения личных изменений в код Foundry Virtual Tabletop. Это не Foundry-модуль: патчер запускается вручную и работает с указанной директорией установки.
 
 Патчер сверяет SHA-256 каждого исходного файла, сохраняет проверенный backup, использует атомарную замену и никогда не перезаписывает неизвестное содержимое. Повторный запуск безопасен. Зависимостей нет; требуется Node.js 20 или новее.
 
 ## Подготовка первого патча
 
-1. Положите изменённый файл в `patches/v14.367.0/replacements/dist/core/license.mjs`.
+1. Положите изменённый файл в `patches/vX.X.X/replacements/`.
 2. Получите SHA-256 оригинального файла:
 
    ```bash
-   node src/cli.mjs hash "C:\FoundryVTT\dist\core\license.mjs"
+   node src/cli.mjs hash <путь до исходного файла>
    ```
 
-3. Укажите полученный хеш в `patches/v14.367.0/manifest.json`.
+3. Укажите полученный хеш в `patches/vX.X.X/manifest.json`.
 
 SHA изменённого файла рассчитывается автоматически.
 
-Версия установленного Foundry читается из корневого `package.json`. Патчер автоматически выбирает `patches/v<version>/manifest.json`; если версия не определяется или подходящего каталога нет, выполнение безопасно завершается с ошибкой.
+Версия установленного Foundry читается из корневого `package.json`. Патчер автоматически выбирает `patches/patches/vX.X.X//manifest.json`; если версия не определяется или подходящего каталога нет, выполнение безопасно завершается с ошибкой.
 
 ## Команды
 
-Установка внешних пакетов не нужна. При желании `npm install` лишь создаст lock-файл.
-
-Проверка без изменений:
+Проверка текущей директории Foundry без внесения изменений:
 
 ```bash
-npm run verify -- "C:\FoundryVTT"
+npm run verify -- <foundry-root>
 ```
 
-Применение:
+Патчинг:
 
 ```bash
-npm run patch -- "C:\FoundryVTT"
+npm run patch -- <foundry-root>
 ```
 
-Dry run выполняет все проверки, но не создаёт backup и не меняет Foundry:
+Dry run выполняет все проверки, но не создаёт backup и не меняет файлы:
 
 ```bash
-npm run patch -- "C:\FoundryVTT" --dry-run
+npm run patch -- <foundry-root> --dry-run
 ```
 
-Восстановление из проверенного backup:
+Восстановление из оригинального backup вашей версии Foundry:
 
 ```bash
-npm run restore -- "C:\FoundryVTT"
+npm run restore -- <foundry-root>
 ```
 
 Также доступны прямые вызовы `node src/cli.mjs apply|verify|restore <foundry-root>`.
@@ -63,11 +53,11 @@ npm run restore -- "C:\FoundryVTT"
 
 ```json
 {
-  "id": "core-license",
-  "type": "replaceFile",
-  "target": "dist/core/license.mjs",
-  "source": "replacements/dist/core/license.mjs",
-  "originalSha256": "..."
+	"id": "core-license",
+	"type": "replaceFile",
+	"target": "dist/core/license.mjs",
+	"source": "replacements/dist/core/license.mjs",
+	"originalSha256": "..."
 }
 ```
 
@@ -75,30 +65,28 @@ npm run restore -- "C:\FoundryVTT"
 
 ```json
 {
-  "id": "join-localization",
-  "type": "replaceText",
-  "target": "dist/server/views/join.mjs",
-  "originalSha256": "...",
-  "replacements": [
-    {
-      "from": "Some hardcoded English string",
-      "to": "Русская строка",
-      "expectedMatches": 1
-    }
-  ]
+	"id": "join-localization",
+	"type": "replaceText",
+	"target": "dist/server/views/join.mjs",
+	"replacements": [
+		{
+			"from": "Some hardcoded English string",
+			"to": "Русская строка",
+			"expectedMatches": 1
+		}
+	]
 }
 ```
 
-Состояние `PATCHED` для `replaceText` подтверждается точным обратным преобразованием и сравнением SHA-256 с оригиналом. Простого наличия строки `to` недостаточно.
+Для операции с файлом конкретной версии Foundry можно указать `originalSha256`. Без него `replaceText` работает по точным текстовым якорям: все `from` или все `to` должны встречаться ровно `expectedMatches` раз. Смешанное или неоднозначное состояние получает статус `UNKNOWN`. SHA исходного файла фиксируется рядом с backup при первом применении.
 
 ## Безопасность и backup
 
-- Проверяются `dist/`, `dist/core/`, `dist/server/` и версия в корневом `package.json`.
 - Выбранный manifest обязан содержать точно такую же версию; SHA оригиналов остаются окончательной проверкой совместимости файлов.
 - `UNKNOWN`, `MISSING`, ошибка операции или повреждённый backup останавливают весь `apply` до изменения target-файлов.
 - Backup создаётся только из файла с ожидаемым оригинальным SHA и никогда не перезаписывается.
-- Backup хранится в `backups/v<detected-version>/<target>` и исключён из Git.
-- Пути `target` и `source` не могут выйти за пределы Foundry root и patch set соответственно.
+- Backup хранится в `backups/vX.X.X/<target>` и исключён из Git.
+- Пути `target` и `source` не могут выйти за пределы директории Foundry и директории набора патчей соответственно.
 - `restore` не перезаписывает target со статусом `UNKNOWN`.
 
 ## Разработка
@@ -107,4 +95,4 @@ npm run restore -- "C:\FoundryVTT"
 npm test
 ```
 
-Новые версии добавляются отдельными каталогами `patches/v14.xxx/`; обработчики операций находятся в `src/lib/operations/`.
+Новые версии добавляются отдельными каталогами `patches/vX.X.X/`; обработчики операций находятся в `src/lib/operations/`.
