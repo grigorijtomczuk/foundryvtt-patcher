@@ -7,6 +7,271 @@
 			"target": "dist/core/license.mjs",
 			"source": "replacements/dist/core/license.mjs",
 			"originalSha256": "7739b0ee90e97938f7c6cf97cb349e326cd66e4f7507b492e4b359d0c899ee92"
+		},
+		{
+			"id": "setup-background",
+			"type": "replaceFile",
+			"target": "public/ui/backgrounds/setup.webp",
+			"source": "replacements/public/ui/backgrounds/setup.webp",
+			"originalSha256": "ff3899f60b47debef6cf752efedb854a653eba8b584488bd43ceb54bd67dd464"
+		},
+		{
+			"id": "client-token-permission-localization",
+			"type": "replaceText",
+			"target": "client/canvas/layers/tokens.mjs",
+			"replacements": [
+				{
+					"from": "You do not have permission to create new Tokens!",
+					"to": "У вас нет разрешения на создание новых токенов",
+					"expectedMatches": 1
+				},
+				{
+					"from": "You do not have permission to create a new Token for the ${actor.name} Actor.",
+					"to": "У вас нет разрешения на создание нового токена для актора ${actor.name}",
+					"expectedMatches": 1
+				}
+			]
+		},
+		{
+			"id": "client-connection-localization",
+			"type": "replaceText",
+			"target": "client/game.mjs",
+			"replacements": [
+				{
+					"from": "You have lost connection to the server, attempting to re-establish.",
+					"to": "Потеряно соединение с сервером, предпринимается попытка его восстановления",
+					"expectedMatches": 1
+				},
+				{
+					"from": "${CONST.vtt} | Server connection lost.",
+					"to": "Потеряно соединение с сервером",
+					"expectedMatches": 1
+				},
+				{
+					"from": "The game world is shutting down and you will be returned to the server homepage.",
+					"to": "Игровая сессия завершается. Вы вернетесь на главный экран сервера",
+					"expectedMatches": 1
+				}
+			]
+		},
+		{
+			"id": "release-display-localization",
+			"type": "replaceText",
+			"target": "common/config.mjs",
+			"replacements": [
+				{
+					"from": "Version ${this.generation} Build ${this.build}",
+					"to": "Версия ${this.generation} Сборка ${this.build} (FVTT Patcher)",
+					"expectedMatches": 1
+				}
+			]
+		},
+		{
+			"id": "local-file-upload-localization",
+			"type": "replaceText",
+			"target": "dist/files/local.mjs",
+			"replacements": [
+				{
+					"from": "Unable to place ${t.name} in ${i}",
+					"to": "Не удалось поместить ${t.name} в ${i}",
+					"expectedMatches": 1
+				},
+				{
+					"from": "${t.name} saved to ${i}",
+					"to": "${t.name} сохранено в ${i}",
+					"expectedMatches": 1
+				}
+			]
+		},
+		{
+			"id": "world-gamemaster-localization",
+			"type": "replaceText",
+			"target": "dist/packages/world.mjs",
+			"replacements": [
+				{
+					"from": "name:`Gamemaster${e}`,role:USER_ROLES.GAMEMASTER",
+					"to": "name:`Гейм-мастер${e}`,role:USER_ROLES.GAMEMASTER",
+					"expectedMatches": 1
+				}
+			]
+		},
+		{
+			"id": "join-view-localization",
+			"type": "replaceText",
+			"target": "dist/server/views/join.mjs",
+			"replacements": [
+				{
+					"from": "The game world has been successfully deactivated",
+					"to": "Игровой мир успешно деактивирован",
+					"expectedMatches": 1
+				}
+			]
+		},
+		{
+			"id": "server-view-localization",
+			"type": "replaceText",
+			"target": "dist/server/views/view.mjs",
+			"replacements": [
+				{
+					"from": "No Active Game",
+					"to": "Нет активной игры",
+					"expectedMatches": 1
+				},
+				{
+					"from": "There is currently no active game session. Please wait for the host to configure the world and then refresh this page.",
+					"to": "В данный момент нет активных игровых сессий. Пожалуйста, подождите, пока организатор настроит мир, а затем обновите эту страницу",
+					"expectedMatches": 1
+				},
+				{
+					"from": "Critical Failure!",
+					"to": "Критический провал!",
+					"expectedMatches": 1
+				},
+				{
+					"from": "Something went wrong with the Foundry Virtual Tabletop server.",
+					"to": "Произошла ошибка на сервере Foundry Virtual Tabletop",
+					"expectedMatches": 1
+				}
+			]
+		},
+		{
+			"id": "admin-session-localization",
+			"type": "replaceText",
+			"target": "dist/sessions.mjs",
+			"replacements": [
+				{
+					"from": "Admin authentication successful",
+					"to": "Успешная авторизация!",
+					"expectedMatches": 1
+				}
+			]
+		},
+		{
+			"id": "interface-layout",
+			"type": "replaceText",
+			"target": "public/css/foundry2.css",
+			"replacements": [
+				{
+					"from": "margin: 0;\n    padding: 0 20%;\n    flex: none;",
+					"to": "margin: 0;\n    padding: 0;\n    flex: none;",
+					"expectedMatches": 1
+				},
+				{
+					"from": "#notifications > .notification {\n    box-shadow: 0 0 10px black;\n  }",
+					"to": "#notifications > .notification {\n    box-shadow: 0 0 10px black;\n    width: fit-content;\n    max-width: 50%;\n    margin-inline: auto;\n  }",
+					"expectedMatches": 1
+				},
+				{
+					"from": "background: var(--main-logo) 50% 50% no-repeat;\n    background-size: var(--header-size) var(--header-size);",
+					"to": "/* background: var(--main-logo) 50% 50% no-repeat; */",
+					"expectedMatches": 1
+				},
+				{
+					"from": "--max-width: 1200px;",
+					"to": "--max-width: 1700px;",
+					"expectedMatches": 1
+				}
+			]
+		},
+		{
+			"id": "tour-step-localization",
+			"type": "replaceText",
+			"target": "templates/apps/tour-step.html",
+			"replacements": [
+				{
+					"from": "Step {{step}} of {{totalSteps}}",
+					"to": "Шаг {{step}} из {{totalSteps}}",
+					"expectedMatches": 1
+				}
+			]
+		},
+		{
+			"id": "settings-update-indicators",
+			"type": "replaceText",
+			"target": "templates/sidebar/tabs/settings.hbs",
+			"replacements": [
+				{
+					"from": "{{~#if coreUpdate}}",
+					"to": "{{!-- {{~#if coreUpdate}}",
+					"expectedMatches": 1
+				},
+				{
+					"from": "{{~#if systemUpdate}}",
+					"to": "{{!-- {{~#if systemUpdate}}",
+					"expectedMatches": 1
+				},
+				{
+					"from": "{{/if~}}",
+					"to": "{{/if~}} --}}",
+					"expectedMatches": 2
+				}
+			]
+		},
+		{
+			"id": "error-view-localization",
+			"type": "replaceText",
+			"target": "templates/views/error.hbs",
+			"replacements": [
+				{
+					"from": "<i class=\"fa-solid fa-backward\" inert></i> Go Back",
+					"to": "<i class=\"fa-solid fa-backward\" inert></i> Вернуться",
+					"expectedMatches": 1
+				}
+			]
+		},
+		{
+			"id": "setup-sidebar-removal",
+			"type": "replaceText",
+			"target": "templates/views/setup.hbs",
+			"replacements": [
+				{
+					"from": "<template id=\"setup-sidebar\"></template>",
+					"to": "{{!-- <template id=\"setup-sidebar\"></template> --}}",
+					"expectedMatches": 1
+				}
+			]
+		},
+		{
+			"id": "bundled-client-customizations",
+			"type": "replaceText",
+			"target": "public/scripts/foundry.mjs",
+			"replacements": [
+				{
+					"from": "Version ${this.generation} Build ${this.build}",
+					"to": "Версия ${this.generation} Сборка ${this.build} (FVTT Patcher)",
+					"expectedMatches": 1
+				},
+				{
+					"from": "You do not have permission to create new Tokens!",
+					"to": "У вас нет разрешения на создание новых токенов",
+					"expectedMatches": 1
+				},
+				{
+					"from": "You do not have permission to create a new Token for the ${actor.name} Actor.",
+					"to": "У вас нет разрешения на создание нового токена для актора ${actor.name}",
+					"expectedMatches": 1
+				},
+				{
+					"from": "You have lost connection to the server, attempting to re-establish.",
+					"to": "Потеряно соединение с сервером, предпринимается попытка его восстановления",
+					"expectedMatches": 1
+				},
+				{
+					"from": "${CONST.vtt} | Server connection lost.",
+					"to": "Потеряно соединение с сервером",
+					"expectedMatches": 1
+				},
+				{
+					"from": "The game world is shutting down and you will be returned to the server homepage.",
+					"to": "Игровая сессия завершается. Вы вернетесь на главный экран сервера",
+					"expectedMatches": 1
+				},
+				{
+					"from": "ui.setupSidebar.render({force: true})",
+					"to": "// ui.setupSidebar.render({force: true})",
+					"expectedMatches": 1
+				}
+			]
 		}
 	]
 }
