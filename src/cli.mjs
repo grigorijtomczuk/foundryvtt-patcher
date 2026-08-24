@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import path from "node:path";
-import { apply, restore, verify } from "./patcher.mjs";
+import { apply, refreshManifest, restore, verify } from "./patcher.mjs";
 import { sha256File } from "./lib/hash.mjs";
 
 function usage() {
@@ -8,6 +8,7 @@ function usage() {
   node src/cli.mjs apply <foundry-root> [--dry-run]
   node src/cli.mjs verify <foundry-root>
   node src/cli.mjs restore <foundry-root>
+  node src/cli.mjs refresh-manifest <foundry-root>
   node src/cli.mjs hash <file>`);
 }
 
@@ -39,6 +40,11 @@ async function main(argv) {
   if (command === "apply") result = await apply(target, { dryRun: flags.includes("--dry-run") });
   else if (command === "verify") result = await verify(target);
   else if (command === "restore") result = await restore(target);
+  else if (command === "refresh-manifest") {
+    result = await refreshManifest(target);
+    console.log(`Updated hashes for ${result.updated} operation(s): ${result.manifestPath}`);
+    return 0;
+  }
   else {
     usage();
     throw new Error(`unknown command: ${command}`);

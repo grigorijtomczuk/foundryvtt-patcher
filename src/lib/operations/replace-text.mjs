@@ -1,5 +1,5 @@
 import fs from "node:fs/promises";
-import { readOperationState, readValidBackup } from "../backup.mjs";
+import { readValidBackup } from "../backup.mjs";
 import { atomicWrite, pathExists, resolveInside } from "../filesystem.mjs";
 import { sha256 } from "../hash.mjs";
 
@@ -15,7 +15,7 @@ function findOccurrences(content, needle) {
 	return indices;
 }
 
-function transform(content, replacements, direction) {
+export function transformText(content, replacements, direction = "forward") {
 	const edits = [];
 	for (const [replacementIndex, replacement] of replacements.entries()) {
 		const from = direction === "forward" ? replacement.from : replacement.to;
@@ -55,97 +55,68 @@ export async function prepareReplaceText(operation, context) {
 
 	const originalData = await fs.readFile(targetPath);
 	const currentSha256 = sha256(originalData);
-	const content = originalData.toString("utf8");
+	if (currentSha256 === operation.patchedSha256) {
+		return {
+			state: "PATCHED",
+			operation,
+			targetPath,
+			currentSha256,
+			patchedSha256: operation.patchedSha256,
+		};
+	}
 
-	if (operation.originalSha256 && currentSha256 === operation.originalSha256) {
-		try {
-			const patchedContent = transform(content, operation.replacements, "forward");
+	if (operation.legacyPatchedSha256.includes(currentSha256)) {
+		const backup = await readValidBackup(context.backupRoot, operation);
+		if (backup.status !== "VALID") {
 			return {
-				state: "ORIGINAL",
+				state: "OUTDATED",
 				operation,
 				targetPath,
 				currentSha256,
-				originalData,
-				patchedData: Buffer.from(patchedContent, "utf8"),
-				patchedSha256: sha256(Buffer.from(patchedContent, "utf8")),
+				patchedSha256: operation.patchedSha256,
+				reason: "a valid original backup is required to update this text patch",
+			};
+		}
+		try {
+			const patchedData = Buffer.from(
+				transformText(backup.data.toString("utf8"), operation.replacements),
+				"utf8",
+			);
+			if (sha256(patchedData) !== operation.patchedSha256) {
+				throw new Error("patchedSha256 does not match the replacement result; run refresh-manifest");
+			}
+			return {
+				state: "OUTDATED",
+				operation,
+				targetPath,
+				currentSha256,
+				originalData: backup.data,
+				patchedData,
+				patchedSha256: operation.patchedSha256,
 			};
 		} catch (error) {
 			return { state: "ERROR", operation, targetPath, currentSha256, reason: error.message };
 		}
 	}
 
-	const backup = await readValidBackup(context.backupRoot, operation);
-	if (backup.status === "VALID") {
-		try {
-			const expectedPatched = transform(
-				backup.data.toString("utf8"),
-				operation.replacements,
-				"forward",
-			);
-			const expectedPatchedData = Buffer.from(expectedPatched, "utf8");
-			const patchedSha256 = sha256(expectedPatchedData);
-			if (currentSha256 === patchedSha256) {
-				return { state: "PATCHED", operation, targetPath, currentSha256, patchedSha256 };
-			}
-			const previousState = await readOperationState(context.backupRoot, operation);
-			if (previousState?.patchedSha256 === currentSha256) {
-				return {
-					state: "OUTDATED",
-					operation,
-					targetPath,
-					currentSha256,
-					originalData: backup.data,
-					patchedData: expectedPatchedData,
-					patchedSha256,
-					updatingPreviousPatch: true,
-				};
-			}
-			if (currentSha256 === backup.actualSha256) {
-				return {
-					state: "ORIGINAL",
-					operation,
-					targetPath,
-					currentSha256,
-					originalData,
-					patchedData: expectedPatchedData,
-					patchedSha256,
-				};
-			}
-		} catch {
-			// A changed manifest or invalid anchor set is handled by the checks below.
-		}
+	if (currentSha256 !== operation.originalSha256) {
+		return {
+			state: "UNKNOWN",
+			operation,
+			targetPath,
+			currentSha256,
+			patchedSha256: operation.patchedSha256,
+		};
 	}
 
-	if (operation.originalSha256) {
-		try {
-			const reconstructed = transform(content, operation.replacements, "reverse");
-			if (sha256(Buffer.from(reconstructed, "utf8")) === operation.originalSha256) {
-				return { state: "PATCHED", operation, targetPath, currentSha256 };
-			}
-		} catch {
-			// A failed exact reverse transformation means this is not the known patched state.
-		}
-		return { state: "UNKNOWN", operation, targetPath, currentSha256 };
-	}
-
-	let patchedContent;
-	let forwardError;
 	try {
-		patchedContent = transform(content, operation.replacements, "forward");
-	} catch (error) {
-		forwardError = error;
-	}
-
-	let reverseMatches = false;
-	try {
-		transform(content, operation.replacements, "reverse");
-		reverseMatches = true;
-	} catch {
-		// Not the exact patched anchor state.
-	}
-
-	if (patchedContent !== undefined && !reverseMatches) {
-		const patchedData = Buffer.from(patchedContent, "utf8");
+		const patchedData = Buffer.from(
+			transformText(originalData.toString("utf8"), operation.replacements),
+			"utf8",
+		);
+		if (sha256(patchedData) !== operation.patchedSha256) {
+			throw new Error("patchedSha256 does not match the replacement result; run refresh-manifest");
+		}
 		return {
 			state: "ORIGINAL",
 			operation,
@@ -153,22 +124,11 @@ export async function prepareReplaceText(operation, context) {
 			currentSha256,
 			originalData,
 			patchedData,
-			patchedSha256: sha256(patchedData),
+			patchedSha256: operation.patchedSha256,
 		};
+	} catch (error) {
+		return { state: "ERROR", operation, targetPath, currentSha256, reason: error.message };
 	}
-	if (patchedContent === undefined && reverseMatches) {
-		return { state: "PATCHED", operation, targetPath, currentSha256 };
-	}
-
-	return {
-		state: "UNKNOWN",
-		operation,
-		targetPath,
-		currentSha256,
-		reason: patchedContent !== undefined
-			? "both original and patched text anchors are present; state is ambiguous"
-			: forwardError?.message,
-	};
 }
 
 export async function applyReplaceText(prepared) {

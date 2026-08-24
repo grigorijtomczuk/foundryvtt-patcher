@@ -1,8 +1,8 @@
 import { applyOperation, operationHandlers, prepareOperation } from "./lib/operations/index.mjs";
-import { atomicWrite, isDirectory, pathExists } from "./lib/filesystem.mjs";
+import { atomicWrite, isDirectory, pathExists, resolveInside } from "./lib/filesystem.mjs";
 import { createBackup, inspectBackup, readValidBackup } from "./lib/backup.mjs";
-import { removeOperationState, writeOperationState } from "./lib/backup.mjs";
 import { isSha256, sha256 } from "./lib/hash.mjs";
+import { transformText } from "./lib/operations/replace-text.mjs";
 
 import { createConfig } from "./config.mjs";
 import { createLogger } from "./lib/logger.mjs";
@@ -18,7 +18,7 @@ function requireString(value, field) {
 	}
 }
 
-export function validateManifest(manifest) {
+export function validateManifest(manifest, { requireHashes = true } = {}) {
 	if (!manifest || typeof manifest !== "object" || Array.isArray(manifest)) {
 		throw new Error("manifest must be a JSON object");
 	}
@@ -47,14 +47,41 @@ export function validateManifest(manifest) {
 		}
 		targets.add(operation.target);
 
-		if (operation.type === "replaceFile" && !isSha256(operation.originalSha256)) {
-			throw new Error(`${prefix}.originalSha256 must be a 64-character SHA-256 hash`);
-		}
-		if (operation.originalSha256 !== undefined) {
-			if (!isSha256(operation.originalSha256)) {
-				throw new Error(`${prefix}.originalSha256 must be a 64-character SHA-256 hash`);
+		for (const field of ["originalSha256", "patchedSha256"]) {
+			if (requireHashes && !isSha256(operation[field])) {
+				throw new Error(`${prefix}.${field} must be a 64-character SHA-256 hash`);
 			}
-			operation.originalSha256 = operation.originalSha256.toLowerCase();
+			if (operation[field] !== undefined) {
+				if (!isSha256(operation[field])) {
+					throw new Error(`${prefix}.${field} must be a 64-character SHA-256 hash`);
+				}
+				operation[field] = operation[field].toLowerCase();
+			}
+		}
+		if (
+			operation.originalSha256 !== undefined &&
+			operation.originalSha256 === operation.patchedSha256
+		) {
+			throw new Error(`${prefix}.originalSha256 and .patchedSha256 must differ`);
+		}
+		if (operation.legacyPatchedSha256 === undefined) operation.legacyPatchedSha256 = [];
+		if (!Array.isArray(operation.legacyPatchedSha256)) {
+			throw new Error(`${prefix}.legacyPatchedSha256 must be an array`);
+		}
+		operation.legacyPatchedSha256 = operation.legacyPatchedSha256.map((hash, hashIndex) => {
+			if (!isSha256(hash)) {
+				throw new Error(
+					`${prefix}.legacyPatchedSha256[${hashIndex}] must be a 64-character SHA-256 hash`,
+				);
+			}
+			return hash.toLowerCase();
+		});
+		const knownHashes = new Set(operation.legacyPatchedSha256);
+		if (knownHashes.size !== operation.legacyPatchedSha256.length) {
+			throw new Error(`${prefix}.legacyPatchedSha256 contains duplicate hashes`);
+		}
+		if (knownHashes.has(operation.originalSha256) || knownHashes.has(operation.patchedSha256)) {
+			throw new Error(`${prefix}.legacyPatchedSha256 repeats a current hash`);
 		}
 
 		if (operation.type === "replaceFile") {
@@ -136,6 +163,83 @@ async function createContext(foundryRoot, options) {
 		);
 	}
 	return { ...config, ...installation, manifest };
+}
+
+export async function refreshManifest(foundryRoot, options = {}) {
+	const installation = await validateFoundryInstallation(foundryRoot);
+	const config = createConfig(installation.detectedVersion, options.config);
+	const manifestPath = path.join(config.patchSetRoot, "manifest.json");
+	const manifest = validateManifest(
+		JSON.parse(await fs.readFile(manifestPath, "utf8")),
+		{ requireHashes: false },
+	);
+	if (manifest.foundryVersion !== installation.detectedVersion) {
+		throw new Error(
+			`Foundry version ${installation.detectedVersion} does not match patch set ${manifest.foundryVersion}`,
+		);
+	}
+
+	for (const operation of manifest.operations) {
+		const targetPath = resolveInside(installation.foundryRoot, operation.target, "target");
+		const backupPath = resolveInside(config.backupRoot, operation.target, "backup target");
+		let originalData;
+		if (await pathExists(backupPath)) {
+			originalData = await fs.readFile(backupPath);
+			if (
+				operation.originalSha256 &&
+				sha256(originalData) !== operation.originalSha256
+			) {
+				throw new Error(`existing backup has unexpected SHA-256: ${operation.target}`);
+			}
+		} else {
+			if (!(await pathExists(targetPath))) {
+				throw new Error(`target is missing: ${operation.target}`);
+			}
+			originalData = await fs.readFile(targetPath);
+			const targetSha256 = sha256(originalData);
+			const knownPatched = new Set([
+				operation.patchedSha256,
+				...operation.legacyPatchedSha256,
+			].filter(Boolean));
+			if (
+				knownPatched.has(targetSha256) ||
+				(operation.originalSha256 && targetSha256 !== operation.originalSha256)
+			) {
+				throw new Error(
+					`no clean original or valid backup is available for ${operation.target}`,
+				);
+			}
+		}
+
+		const originalSha256 = sha256(originalData);
+		let patchedData;
+		if (operation.type === "replaceFile") {
+			const sourcePath = resolveInside(config.patchSetRoot, operation.source, "source");
+			if (!(await pathExists(sourcePath))) {
+				throw new Error(`replacement source is missing: ${operation.source}`);
+			}
+			patchedData = await fs.readFile(sourcePath);
+		} else {
+			patchedData = Buffer.from(
+				transformText(originalData.toString("utf8"), operation.replacements),
+				"utf8",
+			);
+		}
+		const patchedSha256 = sha256(patchedData);
+		const history = new Set([
+			...operation.legacyPatchedSha256,
+			operation.patchedSha256,
+		].filter(Boolean));
+		history.delete(originalSha256);
+		history.delete(patchedSha256);
+		operation.originalSha256 = originalSha256;
+		operation.patchedSha256 = patchedSha256;
+		operation.legacyPatchedSha256 = [...history];
+	}
+
+	validateManifest(manifest);
+	await atomicWrite(manifestPath, `${JSON.stringify(manifest, null, "\t")}\n`);
+	return { manifest, manifestPath, updated: manifest.operations.length };
 }
 
 async function prepareAll(context) {
@@ -228,6 +332,12 @@ export async function apply(foundryRoot, options = {}) {
 				blocked = true;
 				printState(logger, item);
 			}
+			if (item.state === "OUTDATED" && (backup.status !== "VALID" || !item.patchedData)) {
+				item.state = "ERROR";
+				item.reason = item.reason ?? "a valid original backup is required to update this patch";
+				blocked = true;
+				printState(logger, item);
+			}
 		}
 	}
 
@@ -242,13 +352,6 @@ export async function apply(foundryRoot, options = {}) {
 	for (const item of prepared) {
 		if (item.state === "PATCHED") {
 			logger.status("SKIP", `${item.operation.target} — already patched`);
-			if (!dryRun) {
-				await writeOperationState(
-					context.backupRoot,
-					item.operation,
-					item.currentSha256,
-				);
-			}
 			skipped += 1;
 			continue;
 		}
@@ -267,7 +370,6 @@ export async function apply(foundryRoot, options = {}) {
 			if (actualSha256 !== item.patchedSha256) {
 				throw new Error(`post-write SHA-256 verification failed for ${item.operation.target}`);
 		}
-		await writeOperationState(context.backupRoot, item.operation, actualSha256);
 		logger.status("PATCHED", item.operation.target);
 		}
 		patched += 1;
@@ -294,7 +396,6 @@ export async function restore(foundryRoot, options = {}) {
 
 	for (const item of prepared) {
 		if (item.state === "ORIGINAL") {
-			await removeOperationState(context.backupRoot, item.operation);
 			logger.status("SKIP", `${item.operation.target} — already original`);
 			skipped += 1;
 			continue;
@@ -323,7 +424,6 @@ export async function restore(foundryRoot, options = {}) {
 			failed += 1;
 			continue;
 		}
-		await removeOperationState(context.backupRoot, item.operation);
 		logger.status("RESTORED", item.operation.target);
 		restored += 1;
 	}

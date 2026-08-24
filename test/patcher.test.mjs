@@ -6,9 +6,10 @@ import path from "node:path";
 import test from "node:test";
 import { promisify } from "node:util";
 import { fileURLToPath } from "node:url";
-import { apply, restore, verify } from "../src/patcher.mjs";
+import { apply, refreshManifest, restore, verify } from "../src/patcher.mjs";
 import { pathExists } from "../src/lib/filesystem.mjs";
 import { sha256 } from "../src/lib/hash.mjs";
+import { transformText } from "../src/lib/operations/replace-text.mjs";
 
 const execFileAsync = promisify(execFile);
 const repositoryRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -42,6 +43,8 @@ async function fixture(t, { target = "original license", replacement = "patched 
       target: "dist/core/license.mjs",
       source: "replacements/dist/core/license.mjs",
       originalSha256: sha256(Buffer.from(target)),
+      patchedSha256: sha256(Buffer.from(replacement)),
+      legacyPatchedSha256: [],
     }],
   };
   await writeFile(path.join(patchSetRoot, "manifest.json"), JSON.stringify(manifest));
@@ -58,6 +61,36 @@ async function fixture(t, { target = "original license", replacement = "patched 
     manifest,
     options,
   };
+}
+
+async function writeFixtureManifest(f) {
+  for (const operation of f.manifest.operations) {
+    const originalData = Buffer.from(f.original);
+    const originalSha256 = sha256(originalData);
+    let patchedSha256;
+    try {
+      const patchedData = operation.type === "replaceFile"
+        ? await fs.readFile(path.join(f.patchSetRoot, operation.source))
+        : Buffer.from(transformText(f.original, operation.replacements), "utf8");
+      patchedSha256 = sha256(patchedData);
+    } catch (error) {
+      if (!operation.patchedSha256) throw error;
+      patchedSha256 = operation.patchedSha256;
+    }
+    const history = new Set([
+      ...(operation.legacyPatchedSha256 ?? []),
+      operation.patchedSha256,
+    ].filter(Boolean));
+    history.delete(originalSha256);
+    history.delete(patchedSha256);
+    operation.originalSha256 = originalSha256;
+    operation.patchedSha256 = patchedSha256;
+    operation.legacyPatchedSha256 = [...history];
+  }
+  await fs.writeFile(
+    path.join(f.patchSetRoot, "manifest.json"),
+    JSON.stringify(f.manifest),
+  );
 }
 
 test("verify reports ORIGINAL and remains read-only", async (t) => {
@@ -154,7 +187,7 @@ test("replaceText applies transactionally and recognizes exact patched state", a
       { from: "Alice", to: "Алиса", expectedMatches: 1 },
     ],
   }];
-  await fs.writeFile(path.join(f.patchSetRoot, "manifest.json"), JSON.stringify(f.manifest));
+  await writeFixtureManifest(f);
 
   const applied = await apply(f.foundryRoot, f.options);
   assert.equal(applied.ok, true);
@@ -176,7 +209,7 @@ test("replaceText remains idempotent when translated text existed in the origina
     originalSha256: sha256(Buffer.from(original)),
     replacements: [{ from: "Hello", to: "Привет", expectedMatches: 1 }],
   }];
-  await fs.writeFile(path.join(f.patchSetRoot, "manifest.json"), JSON.stringify(f.manifest));
+  await writeFixtureManifest(f);
   await apply(f.foundryRoot, f.options);
   const repeated = await apply(f.foundryRoot, f.options);
   assert.equal(repeated.ok, true);
@@ -189,12 +222,14 @@ test("replaceText validation failure leaves the file untouched", async (t) => {
   const f = await fixture(t, { target: original });
   f.manifest.operations = [{
     id: "bad-count",
+    patchedSha256: sha256(Buffer.from("unreachable result")),
+    legacyPatchedSha256: [],
     type: "replaceText",
     target: "dist/core/license.mjs",
     originalSha256: sha256(Buffer.from(original)),
     replacements: [{ from: "match", to: "замена", expectedMatches: 2 }],
   }];
-  await fs.writeFile(path.join(f.patchSetRoot, "manifest.json"), JSON.stringify(f.manifest));
+  await writeFixtureManifest(f);
   const result = await apply(f.foundryRoot, f.options);
   assert.equal(result.ok, false);
   assert.equal(result.items[0].state, "ERROR");
@@ -223,7 +258,7 @@ test("manifest version must match the detected Foundry version", async (t) => {
   );
 });
 
-test("replaceText anchor mode survives unrelated upstream changes and restores", async (t) => {
+test("replaceText stores hashes in the manifest and restores", async (t) => {
   const original = "v14-only prelude :: English anchor :: changed upstream suffix";
   const f = await fixture(t, { target: original });
   f.manifest.operations = [{
@@ -232,7 +267,7 @@ test("replaceText anchor mode survives unrelated upstream changes and restores",
     target: "dist/core/license.mjs",
     replacements: [{ from: "English anchor", to: "Русский якорь", expectedMatches: 1 }],
   }];
-  await fs.writeFile(path.join(f.patchSetRoot, "manifest.json"), JSON.stringify(f.manifest));
+  await writeFixtureManifest(f);
 
   const before = await verify(f.foundryRoot, f.options);
   assert.equal(before.items[0].state, "ORIGINAL");
@@ -243,7 +278,7 @@ test("replaceText anchor mode survives unrelated upstream changes and restores",
     "v14-only prelude :: Русский якорь :: changed upstream suffix",
   );
   assert.equal((await verify(f.foundryRoot, f.options)).items[0].state, "PATCHED");
-  assert.equal(await pathExists(`${f.backupPath}.sha256`), true);
+  assert.equal(await pathExists(`${f.backupPath}.sha256`), false);
 
   const restored = await restore(f.foundryRoot, f.options);
   assert.equal(restored.ok, true);
@@ -259,7 +294,7 @@ test("replaceText uses backup to recognize a patched value containing its source
     target: "dist/core/license.mjs",
     replacements: [{ from: "{{/if}}", to: "{{/if}} --}}", expectedMatches: 1 }],
   }];
-  await fs.writeFile(path.join(f.patchSetRoot, "manifest.json"), JSON.stringify(f.manifest));
+  await writeFixtureManifest(f);
 
   assert.equal((await apply(f.foundryRoot, f.options)).ok, true);
   const repeated = await apply(f.foundryRoot, f.options);
@@ -278,11 +313,11 @@ test("replaceText safely updates a previously applied manifest revision", async 
     replacements: [{ from: "English", to: "Старый перевод", expectedMatches: 1 }],
   };
   f.manifest.operations = [operation];
-  await fs.writeFile(path.join(f.patchSetRoot, "manifest.json"), JSON.stringify(f.manifest));
+  await writeFixtureManifest(f);
   assert.equal((await apply(f.foundryRoot, f.options)).ok, true);
 
   operation.replacements[0].to = "Новый перевод";
-  await fs.writeFile(path.join(f.patchSetRoot, "manifest.json"), JSON.stringify(f.manifest));
+  await writeFixtureManifest(f);
   assert.equal((await verify(f.foundryRoot, f.options)).items[0].state, "OUTDATED");
   const updated = await apply(f.foundryRoot, f.options);
   assert.equal(updated.ok, true);
@@ -298,6 +333,7 @@ test("replaceFile safely updates a changed replacement source", async (t) => {
   assert.equal((await apply(f.foundryRoot, f.options)).ok, true);
   const sourcePath = path.join(f.patchSetRoot, "replacements", "dist", "core", "license.mjs");
   await fs.writeFile(sourcePath, "second replacement");
+  await refreshManifest(f.foundryRoot, f.options);
 
   assert.equal((await verify(f.foundryRoot, f.options)).items[0].state, "OUTDATED");
   const updated = await apply(f.foundryRoot, f.options);
@@ -306,6 +342,61 @@ test("replaceFile safely updates a changed replacement source", async (t) => {
   assert.equal(await fs.readFile(f.targetPath, "utf8"), "second replacement");
   assert.equal((await restore(f.foundryRoot, f.options)).ok, true);
   assert.equal(await fs.readFile(f.targetPath, "utf8"), f.original);
+});
+
+test("a user can skip multiple manifest revisions", async (t) => {
+  const original = "Status: original";
+  const f = await fixture(t, { target: original });
+  const operation = {
+    id: "multi-revision-patch",
+    type: "replaceText",
+    target: "dist/core/license.mjs",
+    replacements: [{ from: "original", to: "revision one", expectedMatches: 1 }],
+  };
+  f.manifest.operations = [operation];
+  await writeFixtureManifest(f);
+  assert.equal((await apply(f.foundryRoot, f.options)).ok, true);
+  const firstPatchedSha256 = operation.patchedSha256;
+
+  operation.replacements[0].to = "revision two";
+  await writeFixtureManifest(f);
+  const secondPatchedSha256 = operation.patchedSha256;
+  operation.replacements[0].to = "revision three";
+  await writeFixtureManifest(f);
+
+  assert.deepEqual(
+    operation.legacyPatchedSha256,
+    [firstPatchedSha256, secondPatchedSha256],
+  );
+  assert.equal((await verify(f.foundryRoot, f.options)).items[0].state, "OUTDATED");
+  const backupData = await fs.readFile(f.backupPath);
+  await fs.rm(f.backupPath);
+  assert.equal((await verify(f.foundryRoot, f.options)).items[0].state, "OUTDATED");
+  assert.equal((await apply(f.foundryRoot, f.options)).ok, false);
+  await writeFile(f.backupPath, backupData);
+  assert.equal((await apply(f.foundryRoot, f.options)).ok, true);
+  assert.equal(await fs.readFile(f.targetPath, "utf8"), "Status: revision three");
+});
+
+test("refreshManifest preserves every published patched hash", async (t) => {
+  const f = await fixture(t, { replacement: "revision one" });
+  const sourcePath = path.join(f.patchSetRoot, "replacements", "dist", "core", "license.mjs");
+  const firstPatchedSha256 = f.manifest.operations[0].patchedSha256;
+
+  await fs.writeFile(sourcePath, "revision two");
+  let refreshed = await refreshManifest(f.foundryRoot, f.options);
+  const secondPatchedSha256 = refreshed.manifest.operations[0].patchedSha256;
+  assert.deepEqual(
+    refreshed.manifest.operations[0].legacyPatchedSha256,
+    [firstPatchedSha256],
+  );
+
+  await fs.writeFile(sourcePath, "revision three");
+  refreshed = await refreshManifest(f.foundryRoot, f.options);
+  assert.deepEqual(
+    refreshed.manifest.operations[0].legacyPatchedSha256,
+    [firstPatchedSha256, secondPatchedSha256],
+  );
 });
 
 test("CLI applies a patch in an isolated standalone repository", async (t) => {

@@ -6,14 +6,18 @@
 			"type": "replaceFile",
 			"target": "dist/core/license.mjs",
 			"source": "replacements/dist/core/license.mjs",
-			"originalSha256": "7739b0ee90e97938f7c6cf97cb349e326cd66e4f7507b492e4b359d0c899ee92"
+			"originalSha256": "7739b0ee90e97938f7c6cf97cb349e326cd66e4f7507b492e4b359d0c899ee92",
+			"patchedSha256": "d85dc8f3ac1d0e65ed47732a214b02207e37ff06db9e0675f2e63d730e89df16",
+			"legacyPatchedSha256": []
 		},
 		{
 			"id": "setup-background",
 			"type": "replaceFile",
 			"target": "public/ui/backgrounds/setup.webp",
 			"source": "replacements/public/ui/backgrounds/setup.webp",
-			"originalSha256": "ff3899f60b47debef6cf752efedb854a653eba8b584488bd43ceb54bd67dd464"
+			"originalSha256": "ff3899f60b47debef6cf752efedb854a653eba8b584488bd43ceb54bd67dd464",
+			"patchedSha256": "a8e0e1e306b51ab4c89e1e5e65f141c2d147550ad99e5427a54d2ca971c260bc",
+			"legacyPatchedSha256": []
 		},
 		{
 			"id": "client-token-permission-localization",
@@ -30,7 +34,10 @@
 					"to": "У вас нет разрешения на создание нового токена для актора ${actor.name}",
 					"expectedMatches": 1
 				}
-			]
+			],
+			"originalSha256": "c91a8a59cca96d15a78655487358575d4e3e7da93641f4d8a1c610d42d148f5c",
+			"patchedSha256": "155171ada0d3caba57c25664fbafb5818893774286f0984522447756ac7cdc2b",
+			"legacyPatchedSha256": []
 		},
 		{
 			"id": "client-connection-localization",
@@ -52,7 +59,10 @@
 					"to": "Игровая сессия завершается. Вы вернетесь на главный экран сервера",
 					"expectedMatches": 1
 				}
-			]
+			],
+			"originalSha256": "035fb54360da0be6582d099db0ec8f9aa975674eef81354c81df7a1096f04497",
+			"patchedSha256": "d1acc9022cf928ab21fd43952fe9e59f8b6884e2718b9e1f530aa42eb72ccf8a",
+			"legacyPatchedSha256": []
 		},
 		{
 			"id": "release-display-localization",
@@ -64,7 +74,10 @@
 					"to": "Версия ${this.generation} Сборка ${this.build} (FVTT Patcher)",
 					"expectedMatches": 1
 				}
-			]
+			],
+			"originalSha256": "7b00f84ead9a592677d96858c5a1b4d998d396a160d4a6876f36fef8b8f28f14",
+			"patchedSha256": "1af5e5a0b6c0ed44a5bdfb1259808e10b22a2f155d524bb83e6ad0f2fa555b85",
+			"legacyPatchedSha256": []
 		},
 		{
 			"id": "local-file-upload-localization",
@@ -81,7 +94,10 @@
 					"to": "${t.name} сохранено в ${i}",
 					"expectedMatches": 1
 				}
-			]
+			],
+			"originalSha256": "b129108faf95b0625f0849dc6bd77437636ecefd2cde90f982d5650976e9bba8",
+			"patchedSha256": "9acd19e1298ad3b8358cbb5cdec811bd3386f2c7d640a7e94afbaa10cf6dfa1b",
+			"legacyPatchedSha256": []
 		},
 		{
 			"id": "world-gamemaster-localization",
@@ -93,7 +109,10 @@
 					"to": "name:`Гейм-мастер${e}`,role:USER_ROLES.GAMEMASTER",
 					"expectedMatches": 1
 				}
-			]
+			],
+			"originalSha256": "547e9c945ac03617ce6d77e94f5f528b279cb1016f43db018238c131b42d7b47",
+			"patchedSha256": "4626a26eb4300d383b2048675f82598f500ff76ac9f8c40ed801fdeeeed6e6ab",
+			"legacyPatchedSha256": []
 		},
 		{
 			"id": "join-view-localization",
@@ -105,7 +124,10 @@
 					"to": "Игровой мир успешно деактивирован",
 					"expectedMatches": 1
 				}
-			]
+			],
+			"originalSha256": "71ae1328e1ec16fc317ed0eca9a439154b98697d601a20ff96abbb3018a5e07f",
+			"patchedSha256": "6229c9d42085cf175553d907d4afeb79fe852e51af3c4090cfb1361145c62bad",
+			"legacyPatchedSha256": []
 		},
 		{
 			"id": "server-view-localization",
@@ -132,7 +154,10 @@
 					"to": "Произошла ошибка на сервере Foundry Virtual Tabletop",
 					"expectedMatches": 1
 				}
-			]
+			],
+			"originalSha256": "f5be60827abb24b171ac8afd95f1927936e5d59abbb2d77163d475a39f1e3f63",
+			"patchedSha256": "1424843ef85ce791679f64b867cc4484684317ca9c2fb3774d65eb5b60142d41",
+			"legacyPatchedSha256": []
 		},
 		{
 			"id": "admin-session-localization",
@@ -144,7 +169,10 @@
 					"to": "Успешная авторизация!",
 					"expectedMatches": 1
 				}
-			]
+			],
+			"originalSha256": "a9a490603376bce00072431b106d02f845580d0dbdeb22f760b07af13ffec4a1",
+			"patchedSha256": "49976b935c7e5a78caf495b002acb159f19840230b0d8aa3d2c6be293ce021a1",
+			"legacyPatchedSha256": []
 		},
 		{
 			"id": "interface-layout",
@@ -171,7 +199,10 @@
 					"to": "--max-width: 1700px;",
 					"expectedMatches": 1
 				}
-			]
+			],
+			"originalSha256": "5c653de7a66b17111865c2d923eb7116c2fab112dc7d5b5083f9a9e4c228ac42",
+			"patchedSha256": "c69b76a049a5e79c85f90b4bcf83d2553391b4eaa604ff236c3261d54ae7fe24",
+			"legacyPatchedSha256": []
 		},
 		{
 			"id": "tour-step-localization",
@@ -183,7 +214,10 @@
 					"to": "Шаг {{step}} из {{totalSteps}}",
 					"expectedMatches": 1
 				}
-			]
+			],
+			"originalSha256": "4fc9220cbd89832ad7bd04e33ea552c9703545cc83c8c8e3e38917c227c6b36c",
+			"patchedSha256": "0ab2806aababf93181d969ec078e69b9ba6d6a852bc04f7075f38311131cbfd0",
+			"legacyPatchedSha256": []
 		},
 		{
 			"id": "settings-update-indicators",
@@ -205,7 +239,10 @@
 					"to": "{{/if~}} --}}",
 					"expectedMatches": 2
 				}
-			]
+			],
+			"originalSha256": "2ba8ba0be708e8110ca038378b86b527b342a2ba2c4a5bdcfbd610888c1892dd",
+			"patchedSha256": "73d0d91841926a63f66ed54cf08dbf92bf427c89fb33c2c1ce45bbac245cb638",
+			"legacyPatchedSha256": []
 		},
 		{
 			"id": "error-view-localization",
@@ -217,7 +254,10 @@
 					"to": "<i class=\"fa-solid fa-backward\" inert></i> Вернуться",
 					"expectedMatches": 1
 				}
-			]
+			],
+			"originalSha256": "c5869cf48ec56ae6aadd53fe1d3d791cd773c7f86aeaf9ef50ec1310fd60fcc9",
+			"patchedSha256": "978c6030ffcc93473ca41d810c5295058c0780ee5c09540ecb90328270dde3cd",
+			"legacyPatchedSha256": []
 		},
 		{
 			"id": "setup-sidebar-removal",
@@ -229,7 +269,10 @@
 					"to": "{{!-- <template id=\"setup-sidebar\"></template> --}}",
 					"expectedMatches": 1
 				}
-			]
+			],
+			"originalSha256": "70df445a01f51c187e3176fb1643c7b0af8b1f3dcfb9f832e6feb5c37a84d962",
+			"patchedSha256": "27df9c27014dae97fe77c7629e26809a8d5b86ba315771b86a768595da9f5bfa",
+			"legacyPatchedSha256": []
 		},
 		{
 			"id": "bundled-client-customizations",
@@ -271,7 +314,10 @@
 					"to": "// ui.setupSidebar.render({force: true})",
 					"expectedMatches": 1
 				}
-			]
+			],
+			"originalSha256": "d34e6bc53a26f794b41b89b51e27c7a5c899318cf2632d2c8a6c39f8434afdfb",
+			"patchedSha256": "1efd616339b4294b2231844847cfd33cb6324d2f965bf39caf31d3e50faa209a",
+			"legacyPatchedSha256": []
 		}
 	]
 }

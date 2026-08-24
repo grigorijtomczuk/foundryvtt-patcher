@@ -2,7 +2,7 @@ import { atomicWrite, pathExists, resolveInside } from "../filesystem.mjs";
 import { sha256, sha256File } from "../hash.mjs";
 
 import fs from "node:fs/promises";
-import { readOperationState, readValidBackup } from "../backup.mjs";
+import { readValidBackup } from "../backup.mjs";
 
 export async function prepareReplaceFile(operation, context) {
 	const targetPath = resolveInside(context.foundryRoot, operation.target, "target");
@@ -19,6 +19,15 @@ export async function prepareReplaceFile(operation, context) {
 
 	const patchedData = await fs.readFile(sourcePath);
 	const patchedSha256 = sha256(patchedData);
+	if (patchedSha256 !== operation.patchedSha256) {
+		return {
+			state: "ERROR",
+			operation,
+			targetPath,
+			patchedSha256,
+			reason: "replacement source does not match patchedSha256; run refresh-manifest",
+		};
+	}
 	if (!(await pathExists(targetPath))) {
 		return { state: "MISSING", operation, targetPath, patchedData, patchedSha256 };
 	}
@@ -35,12 +44,11 @@ export async function prepareReplaceFile(operation, context) {
 			originalData: await fs.readFile(targetPath),
 		};
 	}
-	if (currentSha256 === patchedSha256) {
+	if (currentSha256 === operation.patchedSha256) {
 		return { state: "PATCHED", operation, targetPath, currentSha256, patchedData, patchedSha256 };
 	}
 
-	const previousState = await readOperationState(context.backupRoot, operation);
-	if (previousState?.patchedSha256 === currentSha256) {
+	if (operation.legacyPatchedSha256.includes(currentSha256)) {
 		const backup = await readValidBackup(context.backupRoot, operation);
 		if (backup.status === "VALID") {
 			return {
@@ -54,6 +62,14 @@ export async function prepareReplaceFile(operation, context) {
 				updatingPreviousPatch: true,
 			};
 		}
+		return {
+			state: "OUTDATED",
+			operation,
+			targetPath,
+			currentSha256,
+			patchedSha256,
+			reason: "a valid original backup is required to update this file patch",
+		};
 	}
 	return { state: "UNKNOWN", operation, targetPath, currentSha256, patchedSha256 };
 }
