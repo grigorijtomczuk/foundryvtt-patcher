@@ -313,11 +313,18 @@
 					"from": "ui.setupSidebar.render({force: true})",
 					"to": "// ui.setupSidebar.render({force: true})",
 					"expectedMatches": 1
+				},
+				{
+					"from": "You cannot chat in-character without an identified speaker",
+					"to": "Вы не можете общаться от лица персонажа без выбранного говорящего",
+					"expectedMatches": 1
 				}
 			],
 			"originalSha256": "d34e6bc53a26f794b41b89b51e27c7a5c899318cf2632d2c8a6c39f8434afdfb",
-			"patchedSha256": "1efd616339b4294b2231844847cfd33cb6324d2f965bf39caf31d3e50faa209a",
-			"legacyPatchedSha256": []
+			"patchedSha256": "6d8ba8801bc56c1889292594279b3d6b2db266a3defe4575ea459d653ded191b",
+			"legacyPatchedSha256": [
+				"1efd616339b4294b2231844847cfd33cb6324d2f965bf39caf31d3e50faa209a"
+			]
 		}
 	]
 }
