@@ -6,6 +6,42 @@ export function backupPathFor(backupRoot, target) {
   return resolveInside(backupRoot, target, "backup target");
 }
 
+export function operationStatePathFor(backupRoot, operation) {
+  return `${backupPathFor(backupRoot, operation.target)}.patched.json`;
+}
+
+export async function readOperationState(backupRoot, operation) {
+  const statePath = operationStatePathFor(backupRoot, operation);
+  if (!(await pathExists(statePath))) return null;
+  try {
+    const state = JSON.parse(await fs.readFile(statePath, "utf8"));
+    if (
+      state.operationId !== operation.id ||
+      state.target !== operation.target ||
+      !isSha256(state.patchedSha256)
+    ) {
+      return null;
+    }
+    return { ...state, patchedSha256: state.patchedSha256.toLowerCase() };
+  } catch {
+    return null;
+  }
+}
+
+export async function writeOperationState(backupRoot, operation, patchedSha256) {
+  const statePath = operationStatePathFor(backupRoot, operation);
+  const state = {
+    operationId: operation.id,
+    target: operation.target,
+    patchedSha256,
+  };
+  await atomicWrite(statePath, `${JSON.stringify(state, null, 2)}\n`);
+}
+
+export async function removeOperationState(backupRoot, operation) {
+  await fs.rm(operationStatePathFor(backupRoot, operation), { force: true });
+}
+
 export async function inspectBackup(backupRoot, operation) {
   const backupPath = backupPathFor(backupRoot, operation.target);
   if (!(await pathExists(backupPath))) {

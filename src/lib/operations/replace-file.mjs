@@ -2,6 +2,7 @@ import { atomicWrite, pathExists, resolveInside } from "../filesystem.mjs";
 import { sha256, sha256File } from "../hash.mjs";
 
 import fs from "node:fs/promises";
+import { readOperationState, readValidBackup } from "../backup.mjs";
 
 export async function prepareReplaceFile(operation, context) {
 	const targetPath = resolveInside(context.foundryRoot, operation.target, "target");
@@ -36,6 +37,23 @@ export async function prepareReplaceFile(operation, context) {
 	}
 	if (currentSha256 === patchedSha256) {
 		return { state: "PATCHED", operation, targetPath, currentSha256, patchedData, patchedSha256 };
+	}
+
+	const previousState = await readOperationState(context.backupRoot, operation);
+	if (previousState?.patchedSha256 === currentSha256) {
+		const backup = await readValidBackup(context.backupRoot, operation);
+		if (backup.status === "VALID") {
+			return {
+				state: "OUTDATED",
+				operation,
+				targetPath,
+				currentSha256,
+				originalData: backup.data,
+				patchedData,
+				patchedSha256,
+				updatingPreviousPatch: true,
+			};
+		}
 	}
 	return { state: "UNKNOWN", operation, targetPath, currentSha256, patchedSha256 };
 }

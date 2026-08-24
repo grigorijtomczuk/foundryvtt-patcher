@@ -1,6 +1,7 @@
 import { applyOperation, operationHandlers, prepareOperation } from "./lib/operations/index.mjs";
 import { atomicWrite, isDirectory, pathExists } from "./lib/filesystem.mjs";
 import { createBackup, inspectBackup, readValidBackup } from "./lib/backup.mjs";
+import { removeOperationState, writeOperationState } from "./lib/backup.mjs";
 import { isSha256, sha256 } from "./lib/hash.mjs";
 
 import { createConfig } from "./config.mjs";
@@ -165,7 +166,7 @@ function printState(logger, item) {
 }
 
 function stateCounts(items) {
-	const counts = { PATCHED: 0, ORIGINAL: 0, UNKNOWN: 0, MISSING: 0, ERROR: 0 };
+	const counts = { PATCHED: 0, OUTDATED: 0, ORIGINAL: 0, UNKNOWN: 0, MISSING: 0, ERROR: 0 };
 	for (const item of items) counts[item.state] = (counts[item.state] ?? 0) + 1;
 	return counts;
 }
@@ -175,6 +176,7 @@ function printVerifySummary(logger, items) {
 	logger.line();
 	logger.line("Summary:");
 	logger.line(`  Patched:  ${counts.PATCHED}`);
+	logger.line(`  Outdated: ${counts.OUTDATED}`);
 	logger.line(`  Original: ${counts.ORIGINAL}`);
 	logger.line(`  Unknown:  ${counts.UNKNOWN}`);
 	logger.line(`  Missing:  ${counts.MISSING}`);
@@ -217,7 +219,7 @@ export async function apply(foundryRoot, options = {}) {
 	let blocked = prepared.some((item) => BLOCKING_STATES.has(item.state));
 	for (const item of prepared) {
 		if (BLOCKING_STATES.has(item.state)) printState(logger, item);
-		if (item.state === "ORIGINAL" || item.state === "PATCHED") {
+		if (["ORIGINAL", "OUTDATED", "PATCHED"].includes(item.state)) {
 			const backup = await inspectBackup(context.backupRoot, item.operation);
 			item.backup = backup;
 			if (backup.status === "INVALID") {
@@ -240,6 +242,13 @@ export async function apply(foundryRoot, options = {}) {
 	for (const item of prepared) {
 		if (item.state === "PATCHED") {
 			logger.status("SKIP", `${item.operation.target} — already patched`);
+			if (!dryRun) {
+				await writeOperationState(
+					context.backupRoot,
+					item.operation,
+					item.currentSha256,
+				);
+			}
 			skipped += 1;
 			continue;
 		}
@@ -254,11 +263,12 @@ export async function apply(foundryRoot, options = {}) {
 		if (dryRun) logger.status("WOULD PATCH", item.operation.target);
 		else {
 			await applyOperation(item);
-			const actualSha256 = sha256(await fs.readFile(item.targetPath));
+		const actualSha256 = sha256(await fs.readFile(item.targetPath));
 			if (actualSha256 !== item.patchedSha256) {
 				throw new Error(`post-write SHA-256 verification failed for ${item.operation.target}`);
-			}
-			logger.status("PATCHED", item.operation.target);
+		}
+		await writeOperationState(context.backupRoot, item.operation, actualSha256);
+		logger.status("PATCHED", item.operation.target);
 		}
 		patched += 1;
 	}
@@ -284,6 +294,7 @@ export async function restore(foundryRoot, options = {}) {
 
 	for (const item of prepared) {
 		if (item.state === "ORIGINAL") {
+			await removeOperationState(context.backupRoot, item.operation);
 			logger.status("SKIP", `${item.operation.target} — already original`);
 			skipped += 1;
 			continue;
@@ -312,6 +323,7 @@ export async function restore(foundryRoot, options = {}) {
 			failed += 1;
 			continue;
 		}
+		await removeOperationState(context.backupRoot, item.operation);
 		logger.status("RESTORED", item.operation.target);
 		restored += 1;
 	}

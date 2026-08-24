@@ -1,5 +1,5 @@
 import fs from "node:fs/promises";
-import { readValidBackup } from "../backup.mjs";
+import { readOperationState, readValidBackup } from "../backup.mjs";
 import { atomicWrite, pathExists, resolveInside } from "../filesystem.mjs";
 import { sha256 } from "../hash.mjs";
 
@@ -86,6 +86,19 @@ export async function prepareReplaceText(operation, context) {
 			const patchedSha256 = sha256(expectedPatchedData);
 			if (currentSha256 === patchedSha256) {
 				return { state: "PATCHED", operation, targetPath, currentSha256, patchedSha256 };
+			}
+			const previousState = await readOperationState(context.backupRoot, operation);
+			if (previousState?.patchedSha256 === currentSha256) {
+				return {
+					state: "OUTDATED",
+					operation,
+					targetPath,
+					currentSha256,
+					originalData: backup.data,
+					patchedData: expectedPatchedData,
+					patchedSha256,
+					updatingPreviousPatch: true,
+				};
 			}
 			if (currentSha256 === backup.actualSha256) {
 				return {

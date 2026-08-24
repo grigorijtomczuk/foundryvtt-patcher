@@ -268,6 +268,46 @@ test("replaceText uses backup to recognize a patched value containing its source
   assert.equal((await verify(f.foundryRoot, f.options)).items[0].state, "PATCHED");
 });
 
+test("replaceText safely updates a previously applied manifest revision", async (t) => {
+  const original = "Status: English";
+  const f = await fixture(t, { target: original });
+  const operation = {
+    id: "evolving-localization",
+    type: "replaceText",
+    target: "dist/core/license.mjs",
+    replacements: [{ from: "English", to: "Старый перевод", expectedMatches: 1 }],
+  };
+  f.manifest.operations = [operation];
+  await fs.writeFile(path.join(f.patchSetRoot, "manifest.json"), JSON.stringify(f.manifest));
+  assert.equal((await apply(f.foundryRoot, f.options)).ok, true);
+
+  operation.replacements[0].to = "Новый перевод";
+  await fs.writeFile(path.join(f.patchSetRoot, "manifest.json"), JSON.stringify(f.manifest));
+  assert.equal((await verify(f.foundryRoot, f.options)).items[0].state, "OUTDATED");
+  const updated = await apply(f.foundryRoot, f.options);
+  assert.equal(updated.ok, true);
+  assert.equal(updated.patched, 1);
+  assert.equal(await fs.readFile(f.targetPath, "utf8"), "Status: Новый перевод");
+  assert.equal((await apply(f.foundryRoot, f.options)).skipped, 1);
+  assert.equal((await restore(f.foundryRoot, f.options)).ok, true);
+  assert.equal(await fs.readFile(f.targetPath, "utf8"), original);
+});
+
+test("replaceFile safely updates a changed replacement source", async (t) => {
+  const f = await fixture(t, { replacement: "first replacement" });
+  assert.equal((await apply(f.foundryRoot, f.options)).ok, true);
+  const sourcePath = path.join(f.patchSetRoot, "replacements", "dist", "core", "license.mjs");
+  await fs.writeFile(sourcePath, "second replacement");
+
+  assert.equal((await verify(f.foundryRoot, f.options)).items[0].state, "OUTDATED");
+  const updated = await apply(f.foundryRoot, f.options);
+  assert.equal(updated.ok, true);
+  assert.equal(updated.patched, 1);
+  assert.equal(await fs.readFile(f.targetPath, "utf8"), "second replacement");
+  assert.equal((await restore(f.foundryRoot, f.options)).ok, true);
+  assert.equal(await fs.readFile(f.targetPath, "utf8"), f.original);
+});
+
 test("CLI applies a patch in an isolated standalone repository", async (t) => {
   const f = await fixture(t);
   const isolatedRoot = path.join(f.root, "standalone-patcher");
