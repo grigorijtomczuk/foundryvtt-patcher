@@ -31,13 +31,15 @@
 				},
 				{
 					"from": "You do not have permission to create a new Token for the ${actor.name} Actor.",
-					"to": "У вас нет разрешения на создание нового токена для актора ${actor.name}",
+					"to": "У вас нет разрешения на создание нового токена для актёра ${actor.name}",
 					"expectedMatches": 1
 				}
 			],
 			"originalSha256": "c91a8a59cca96d15a78655487358575d4e3e7da93641f4d8a1c610d42d148f5c",
-			"patchedSha256": "155171ada0d3caba57c25664fbafb5818893774286f0984522447756ac7cdc2b",
-			"legacyPatchedSha256": []
+			"patchedSha256": "8b759b19877bcf70661a6ef5b0765dd58cb1e6fb8a35291c2082a76c21382041",
+			"legacyPatchedSha256": [
+				"155171ada0d3caba57c25664fbafb5818893774286f0984522447756ac7cdc2b"
+			]
 		},
 		{
 			"id": "client-connection-localization",
@@ -141,7 +143,7 @@
 				},
 				{
 					"from": "There is currently no active game session. Please wait for the host to configure the world and then refresh this page.",
-					"to": "В данный момент нет активных игровых сессий. Пожалуйста, подождите, пока организатор настроит мир, а затем обновите эту страницу",
+					"to": "В данный момент нет активных игровых сессий. Пожалуйста, подождите, пока организатор настроит мир, а затем обновите эту страницу.",
 					"expectedMatches": 1
 				},
 				{
@@ -156,8 +158,10 @@
 				}
 			],
 			"originalSha256": "f5be60827abb24b171ac8afd95f1927936e5d59abbb2d77163d475a39f1e3f63",
-			"patchedSha256": "1424843ef85ce791679f64b867cc4484684317ca9c2fb3774d65eb5b60142d41",
-			"legacyPatchedSha256": []
+			"patchedSha256": "a229c96ffb132b29ef8b485b72fcd85a34cac0a638af1afe630922dd988160fb",
+			"legacyPatchedSha256": [
+				"1424843ef85ce791679f64b867cc4484684317ca9c2fb3774d65eb5b60142d41"
+			]
 		},
 		{
 			"id": "admin-session-localization",
@@ -198,11 +202,25 @@
 					"from": "--max-width: 1200px;",
 					"to": "--max-width: 1700px;",
 					"expectedMatches": 1
+				},
+				{
+					"from": "body.join.join-theme-minimal #join-game #join-game-setup p {\n    display: none;\n  }",
+					"to": "body.join.join-theme-minimal #join-game #join-game-setup p {\n    /* display: none; */\n  }",
+					"expectedMatches": 1
+				},
+				{
+					"from": "/** Scrollable Containers */\n  .scrollable {",
+					"to": "/** Scrollable Containers */\n  .scrollable:not(#autocomplete) {",
+					"expectedMatches": 1
 				}
 			],
 			"originalSha256": "5c653de7a66b17111865c2d923eb7116c2fab112dc7d5b5083f9a9e4c228ac42",
-			"patchedSha256": "c69b76a049a5e79c85f90b4bcf83d2553391b4eaa604ff236c3261d54ae7fe24",
-			"legacyPatchedSha256": []
+			"patchedSha256": "d1f981998e0db5968a8fda04ee0ec92af9cf23cc21ffbbc5f1ad4687f491ab6b",
+			"legacyPatchedSha256": [
+				"c69b76a049a5e79c85f90b4bcf83d2553391b4eaa604ff236c3261d54ae7fe24",
+				"337f4230afd82d4fa0aca5b6939978cb6baecbf6e363bcac24241283bcdc3983",
+				"aa47e053bff36588edeace8b70e1aef4dab95f7661fe313a6000553741809ccc"
+			]
 		},
 		{
 			"id": "tour-step-localization",
@@ -275,6 +293,21 @@
 			"legacyPatchedSha256": []
 		},
 		{
+			"id": "join-form",
+			"type": "replaceText",
+			"target": "templates/setup/parts/join-form.hbs",
+			"replacements": [
+				{
+					"from": "name=\"username\"",
+					"to": "name=\"username\" placeholder=\"Игрок\"",
+					"expectedMatches": 1
+				}
+			],
+			"originalSha256": "c0a67a49c32d046b1bf24f08412f0f648bfd642a56056dfe2dd5c9122d3867c9",
+			"patchedSha256": "e18094b819f01f60765858f19ecc1edfaf016351579b712d7de43817d0d7b854",
+			"legacyPatchedSha256": []
+		},
+		{
 			"id": "bundled-client-customizations",
 			"type": "replaceText",
 			"target": "public/scripts/foundry.mjs",
@@ -291,7 +324,7 @@
 				},
 				{
 					"from": "You do not have permission to create a new Token for the ${actor.name} Actor.",
-					"to": "У вас нет разрешения на создание нового токена для актора ${actor.name}",
+					"to": "У вас нет разрешения на создание нового токена для актёра ${actor.name}",
 					"expectedMatches": 1
 				},
 				{
@@ -302,6 +335,11 @@
 				{
 					"from": "${CONST.vtt} | Server connection lost.",
 					"to": "Потеряно соединение с сервером",
+					"expectedMatches": 1
+				},
+				{
+					"from": "${CONST.vtt} | Server connection re-established.",
+					"to": "Cоединение восстановлено!",
 					"expectedMatches": 1
 				},
 				{
@@ -321,9 +359,11 @@
 				}
 			],
 			"originalSha256": "d34e6bc53a26f794b41b89b51e27c7a5c899318cf2632d2c8a6c39f8434afdfb",
-			"patchedSha256": "6d8ba8801bc56c1889292594279b3d6b2db266a3defe4575ea459d653ded191b",
+			"patchedSha256": "62b099761e1a41d31ea4f72b84f117caa798e955c0d824c4ece6e44e86cc2d49",
 			"legacyPatchedSha256": [
-				"1efd616339b4294b2231844847cfd33cb6324d2f965bf39caf31d3e50faa209a"
+				"1efd616339b4294b2231844847cfd33cb6324d2f965bf39caf31d3e50faa209a",
+				"6d8ba8801bc56c1889292594279b3d6b2db266a3defe4575ea459d653ded191b",
+				"eb875c6d7254b61e1beba74413a279888aa71ba0f34b461ee9280cf48dec445d"
 			]
 		}
 	]
