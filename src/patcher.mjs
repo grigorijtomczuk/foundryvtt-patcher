@@ -18,6 +18,31 @@ function requireString(value, field) {
 	}
 }
 
+function orderOperationFields(operation, hashes) {
+	const {
+		id,
+		type,
+		target,
+		source,
+		replacements,
+		originalSha256: _originalSha256,
+		patchedSha256: _patchedSha256,
+		legacyPatchedSha256: _legacyPatchedSha256,
+		...additionalFields
+	} = operation;
+	return {
+		id,
+		type,
+		target,
+		...(source === undefined ? {} : { source }),
+		...(replacements === undefined ? {} : { replacements }),
+		...additionalFields,
+		originalSha256: hashes.originalSha256,
+		patchedSha256: hashes.patchedSha256,
+		legacyPatchedSha256: hashes.legacyPatchedSha256,
+	};
+}
+
 export function validateManifest(manifest, { requireHashes = true } = {}) {
 	if (!manifest || typeof manifest !== "object" || Array.isArray(manifest)) {
 		throw new Error("manifest must be a JSON object");
@@ -179,7 +204,7 @@ export async function refreshManifest(foundryRoot, options = {}) {
 		);
 	}
 
-	for (const operation of manifest.operations) {
+	for (const [operationIndex, operation] of manifest.operations.entries()) {
 		const targetPath = resolveInside(installation.foundryRoot, operation.target, "target");
 		const backupPath = resolveInside(config.backupRoot, operation.target, "backup target");
 		let originalData;
@@ -232,9 +257,11 @@ export async function refreshManifest(foundryRoot, options = {}) {
 		].filter(Boolean));
 		history.delete(originalSha256);
 		history.delete(patchedSha256);
-		operation.originalSha256 = originalSha256;
-		operation.patchedSha256 = patchedSha256;
-		operation.legacyPatchedSha256 = [...history];
+		manifest.operations[operationIndex] = orderOperationFields(operation, {
+			originalSha256,
+			patchedSha256,
+			legacyPatchedSha256: [...history],
+		});
 	}
 
 	validateManifest(manifest);

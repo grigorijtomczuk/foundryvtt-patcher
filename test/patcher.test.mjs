@@ -399,6 +399,36 @@ test("refreshManifest preserves every published patched hash", async (t) => {
   );
 });
 
+test("refreshManifest writes hash fields last in a stable order", async (t) => {
+  const f = await fixture(t);
+  const operation = f.manifest.operations[0];
+  delete operation.originalSha256;
+  delete operation.patchedSha256;
+  delete operation.legacyPatchedSha256;
+  await fs.writeFile(
+    path.join(f.patchSetRoot, "manifest.json"),
+    JSON.stringify(f.manifest),
+  );
+
+  await refreshManifest(f.foundryRoot, f.options);
+
+  const writtenManifest = JSON.parse(
+    await fs.readFile(path.join(f.patchSetRoot, "manifest.json"), "utf8"),
+  );
+  assert.deepEqual(
+    Object.keys(writtenManifest.operations[0]),
+    [
+      "id",
+      "type",
+      "target",
+      "source",
+      "originalSha256",
+      "patchedSha256",
+      "legacyPatchedSha256",
+    ],
+  );
+});
+
 test("CLI applies a patch in an isolated standalone repository", async (t) => {
   const f = await fixture(t);
   const isolatedRoot = path.join(f.root, "standalone-patcher");
